@@ -20,7 +20,7 @@ import (
 )
 
 func parseAndGo(day string, solveA func([]string) string, solveB func([]string) string) {
-	var input []string = strings.Split(utils.ParseFile("day"+day), "\n\r")
+	var input []string = strings.Split(utils.ParseFile("day"+day), "\r\n")
 	if len(input) == 1 && len(input[0]) == 0 {
 		return
 	}
