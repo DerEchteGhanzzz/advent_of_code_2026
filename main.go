@@ -13,14 +13,14 @@ import (
 	"aoc2026/day7"
 	"aoc2026/day8"
 	"aoc2026/day9"
-	"aoc2026/parsing"
+	"aoc2026/utils"
 	"fmt"
 	"strings"
 	"time"
 )
 
 func parseAndGo(day string, solveA func([]string) string, solveB func([]string) string) {
-	var input []string = strings.Split(parsing.ParseFile("day"+day), "\n")
+	var input []string = strings.Split(utils.ParseFile("day"+day), "\n")
 	if len(input) == 1 && len(input[0]) == 0 {
 		return
 	}

@@ -1,4 +1,3 @@
-
 package day12
 
 import (
@@ -10,7 +9,7 @@ func solveA(input []string) string {
 }
 
 func solveB(input []string) string {
-	return strings.Join(input[:], "\n")
+	return "none"
 }
 
 func Solve() (string, func([]string) string, func([]string) string) {
