@@ -9,3 +9,8 @@ func ParseInt(s string) int64 {
 	}
 	return r
 }
+
+type Pair[T, U any] struct {
+	A T
+	B U
+}

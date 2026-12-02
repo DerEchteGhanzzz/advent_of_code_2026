@@ -6,15 +6,10 @@ import (
 	"strconv"
 )
 
-type Pair[T, U any] struct {
-	A T
-	B U
-}
-
-func sortMap(intMap map[int64]int64, ascending bool) []Pair[int64, int64] {
-	var ss []Pair[int64, int64]
+func sortMap(intMap map[int64]int64, ascending bool) []utils.Pair[int64, int64] {
+	var ss []utils.Pair[int64, int64]
 	for k, v := range intMap {
-		ss = append(ss, Pair[int64, int64]{k, v})
+		ss = append(ss, utils.Pair[int64, int64]{A: k, B: v})
 	}
 
 	sort.Slice(ss, func(i, j int) bool {
@@ -26,7 +21,7 @@ func sortMap(intMap map[int64]int64, ascending bool) []Pair[int64, int64] {
 	return ss
 }
 
-func multiplyKeys(a Pair[int64, int64], acc int64) int64 {
+func multiplyKeys(a utils.Pair[int64, int64], acc int64) int64 {
 	return a.A * acc
 }
 
