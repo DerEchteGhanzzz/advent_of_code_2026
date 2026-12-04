@@ -18,7 +18,7 @@ func getSquarePoints(treeMap [][]bool) []utils.Pair[int, int] {
 	return startingPoints
 }
 
-func findSquares(treeMap [][]bool) int {
+func findSquares(treeMap [][]bool, diasslowDiagonal bool) int {
 	startingPoints := getSquarePoints(treeMap)
 	squaresFound := 0
 	for i := range startingPoints {
@@ -26,10 +26,12 @@ func findSquares(treeMap [][]bool) int {
 			p1 := startingPoints[i]
 			p2 := startingPoints[j]
 
-			if p1.A > p2.A {
-				p3 := p1
-				p1 = p2
-				p2 = p3
+			if p1.B != p2.B && diasslowDiagonal {
+				continue
+			}
+
+			if p2.A <= p1.A {
+				continue
 			}
 
 			offsetDown := p1.B - p2.B
@@ -49,15 +51,12 @@ func findSquares(treeMap [][]bool) int {
 			p3 := utils.Pair[int, int]{A: p1.A + offsetDown, B: p1.B + offsetRight}
 			p4 := utils.Pair[int, int]{A: p2.A + offsetDown, B: p2.B + offsetRight}
 
-			if treeMap[p3.B][p3.A] {
-				if treeMap[p4.B][p4.A] {
-
-					squaresFound += 1
-				}
+			if treeMap[p3.B][p3.A] && treeMap[p4.B][p4.A] {
+				squaresFound += 1
 			}
 		}
 	}
-	return squaresFound / 2
+	return squaresFound
 }
 
 func makeTreeMap(input []string) [][]bool {
@@ -77,12 +76,12 @@ func makeTreeMap(input []string) [][]bool {
 
 func solveA(input []string) string {
 	treeMap := makeTreeMap(input)
-	return strconv.Itoa(findSquares(treeMap))
+	return strconv.Itoa(findSquares(treeMap, true))
 }
 
 func solveB(input []string) string {
 	treeMap := makeTreeMap(input)
-	return strconv.Itoa(findSquares(treeMap))
+	return strconv.Itoa(findSquares(treeMap, false))
 }
 
 func Solve() (string, func([]string) string, func([]string) string) {
