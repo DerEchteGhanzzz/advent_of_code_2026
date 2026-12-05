@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-func printCode(barcode string) utils.Pair[string, int] {
+func makePattern(barcode string) utils.Pair[string, int] {
 	wholeCode := strings.Split(barcode, "")
 	validLetters := utils.Filter(wholeCode, func(l string) bool { return l != "?" })
 	minInstructions := int(math.Max(float64(len(utils.Freqs(validLetters))), 1))
@@ -29,11 +29,6 @@ func printCode(barcode string) utils.Pair[string, int] {
 		if !valid {
 			continue
 		}
-		for i := range len(pattern) {
-			if pattern[i] == "" {
-				pattern[i] = "r"
-			}
-		}
 		return utils.Pair[string, int]{A: strings.Join(pattern, ""), B: len(pattern)}
 	}
 	panic(fmt.Sprintf("No barcode found for %s", barcode))
@@ -42,13 +37,13 @@ func printCode(barcode string) utils.Pair[string, int] {
 func solveA(input []string) string {
 	total := 0
 	for _, barcode := range input {
-		total += printCode(barcode).B
+		total += makePattern(barcode).B
 	}
 	return strconv.Itoa(total)
 }
 
 func solveB(input []string) string {
-	return strconv.Itoa(printCode(strings.Join(input, "")).B)
+	return strconv.Itoa(makePattern(strings.Join(input, "")).B)
 }
 
 func Solve() (string, func([]string) string, func([]string) string) {
