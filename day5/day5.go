@@ -63,17 +63,17 @@ func getButton(op string) func(string) string {
 func makeButtonMap(buttons []string) map[string]func(string) string {
 	buttonMap := make(map[string]func(string) string)
 	for _, button := range buttons {
-		op := strings.ReplaceAll(strings.ReplaceAll(button, "[", ""), "]", "")
-		buttonMap[button] = getButton(op)
+		buttonMap[button] = getButton(button)
 	}
 	return buttonMap
 }
 
-func bfs(buttonMap map[string]func(string) string, distance int) map[string]int {
+func bfs(buttonMap map[string]func(string) string, isB bool) map[string]int {
 	qIn := make([]utils.Pair[string, int], 0)
 	qOut := make([]utils.Pair[string, int], 0)
-	qIn = append(qIn, utils.Pair[string, int]{A: "0", B: 0})
 	visited := make(map[string]int)
+
+	qIn = append(qIn, utils.Pair[string, int]{A: "0", B: 0})
 	for len(qIn) > 0 || len(qOut) > 0 {
 		if len(qOut) == 0 {
 			for _, s := range qIn {
@@ -81,53 +81,20 @@ func bfs(buttonMap map[string]func(string) string, distance int) map[string]int 
 			}
 			qIn = qIn[0:0]
 		}
-		p := qOut[len(qOut)-1]
+		pair := qOut[len(qOut)-1]
 		qOut = qOut[:len(qOut)-1]
-		display := p.A
-		steps := p.B
-		if _, ok := visited[display]; ok {
-			continue
-		}
-		visited[display] = steps
-		if steps == distance {
-			continue
-		}
-		for button := range buttonMap {
-			newDisplay := buttonMap[button](display)
-			if _, ok := visited[newDisplay]; ok {
-				continue
-			}
-			qIn = append(qIn, utils.Pair[string, int]{A: newDisplay, B: steps + 1})
-		}
-	}
-	return visited
-}
-func bfs2(buttonMap map[string]func(string) string) map[string]int {
-	qIn := make([]utils.Pair[string, int], 0)
-	qOut := make([]utils.Pair[string, int], 0)
-	qIn = append(qIn, utils.Pair[string, int]{A: "0", B: 0})
-	visited := make(map[string]int)
-	for len(qIn) > 0 || len(qOut) > 0 {
-		if len(qOut) == 0 {
-			for _, s := range qIn {
-				qOut = append(qOut, s)
-			}
-			qIn = qIn[0:0]
-		}
-		p := qOut[len(qOut)-1]
-		qOut = qOut[:len(qOut)-1]
-		display := p.A
-		steps := p.B
-		if _, ok := visited[display]; ok {
-			continue
-		}
+		display := pair.A
+		steps := pair.B
 		visited[display] = steps
 		for button := range buttonMap {
 			newDisplay := buttonMap[button](display)
 			if _, ok := visited[newDisplay]; ok {
 				continue
 			}
-			if len(newDisplay) > 4 {
+			if !isB && steps+1 > 3 {
+				continue
+			}
+			if isB && len(newDisplay) > 4 {
 				continue
 			}
 			qIn = append(qIn, utils.Pair[string, int]{A: newDisplay, B: steps + 1})
@@ -137,12 +104,10 @@ func bfs2(buttonMap map[string]func(string) string) map[string]int {
 }
 
 func solveA(input []string) string {
-	buttonMap := makeButtonMap(strings.Split(input[0], " "))
-	visited := bfs(buttonMap, 3)
+	buttonMap := makeButtonMap(strings.Split(input[0][1:len(input[0])-1], "] ["))
+	visited := bfs(buttonMap, false)
 	total := 0
-	x := make([]int, 0)
 	for n := range visited {
-		x = append(x, int(utils.ParseInt(n)))
 		total += int(utils.ParseInt(n))
 	}
 	return strconv.Itoa(total)
@@ -150,12 +115,10 @@ func solveA(input []string) string {
 
 func solveB(input []string) string {
 
-	buttonMap := makeButtonMap(strings.Split(input[0], " "))
-	visited := bfs2(buttonMap)
+	buttonMap := makeButtonMap(strings.Split(input[0][1:len(input[0])-1], "] ["))
+	visited := bfs(buttonMap, true)
 	total := 0
-	x := make([]int, 0)
 	for n := range visited {
-		x = append(x, int(utils.ParseInt(n)))
 		total += int(utils.ParseInt(n))
 	}
 	return strconv.Itoa(total)
