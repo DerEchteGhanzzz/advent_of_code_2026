@@ -4,14 +4,14 @@ import (
 	"os"
 )
 
-func ParseFile(day string, isTest ...bool) string {
+func ParseFile(day string, isTest bool) string {
 	var fileName = "input.txt"
-	if len(isTest) > 0 {
+	if isTest {
 		fileName = "test-" + fileName
 	}
 	bytes, err := os.ReadFile(day + "/" + fileName)
 	if err != nil {
-		panic(err)
+		return ""
 	}
 	return string(bytes)
 }

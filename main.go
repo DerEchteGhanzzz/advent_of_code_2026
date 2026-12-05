@@ -15,13 +15,21 @@ import (
 	"aoc2026/day9"
 	"aoc2026/utils"
 	"fmt"
+	"os"
+	"slices"
 	"strings"
 	"time"
 )
 
 func parseAndGo(day string, solveA func([]string) string, solveB func([]string) string) {
-	var input []string = strings.Split(utils.ParseFile("day"+day), "\r\n")
-	if len(input) == 1 && len(input[0]) == 0 {
+	argsWithoutProg := os.Args[1:]
+	test := false
+	if len(argsWithoutProg) > 0 && slices.Contains(argsWithoutProg, "--test") {
+		test = true
+	}
+	var input []string = strings.Split(utils.ParseFile("day"+day, test), "\r\n")
+	input = input[0 : len(input)-1]
+	if len(input) == 0 {
 		return
 	}
 	fmt.Printf("Day %s\n", day)

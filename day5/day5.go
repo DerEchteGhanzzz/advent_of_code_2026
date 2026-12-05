@@ -69,20 +69,11 @@ func makeButtonMap(buttons []string) map[string]func(string) string {
 }
 
 func bfs(buttonMap map[string]func(string) string, isB bool) map[string]int {
-	qIn := make([]utils.Pair[string, int], 0)
-	qOut := make([]utils.Pair[string, int], 0)
+	q := utils.MakeQ[utils.Pair[string, int]]()
 	visited := make(map[string]int)
-
-	qIn = append(qIn, utils.Pair[string, int]{A: "0", B: 0})
-	for len(qIn) > 0 || len(qOut) > 0 {
-		if len(qOut) == 0 {
-			for _, s := range qIn {
-				qOut = append(qOut, s)
-			}
-			qIn = qIn[0:0]
-		}
-		pair := qOut[len(qOut)-1]
-		qOut = qOut[:len(qOut)-1]
+	q.Push(utils.Pair[string, int]{A: "0", B: 0})
+	for q.Len() > 0 {
+		pair := q.Pop()
 		display := pair.A
 		steps := pair.B
 		visited[display] = steps
@@ -97,7 +88,7 @@ func bfs(buttonMap map[string]func(string) string, isB bool) map[string]int {
 			if isB && len(newDisplay) > 4 {
 				continue
 			}
-			qIn = append(qIn, utils.Pair[string, int]{A: newDisplay, B: steps + 1})
+			q.Push(utils.Pair[string, int]{A: newDisplay, B: steps + 1})
 		}
 	}
 	return visited
