@@ -38,6 +38,7 @@ func getPwd(pwd Pwd) string {
 		slices.Reverse(chars)
 		prev += string(chars)
 		fmt.Println(string(chars), prev)
+		fmt.Println()
 		i++
 		fmt.Println(curLen, curLen-int64(prevLen))
 		prevLen = int(curLen)
@@ -57,16 +58,31 @@ func calcPwd(pwd Pwd) string {
 	D := math.Pow(b, 2) - 4*a*c
 	n := math.Ceil((-b + math.Sqrt(D)) / (2 * a))
 
-	
-
 	fmt.Println(int64(n))
+	// totalLen := (int64(n) * (int64(n) + 1)) / 2
+	origin := int64(0)
+	curLen := int64(len(pwd.seed))
+	curStartIdx := int64(0)
+	places := []int64{0}
+	curFlipLen := int64(1)
+	for curStartIdx := range 11 {
+
+		for place := range places {
+			if curStartIdx <= place < curStartIdx+curFlipLen {
+				places = append(places, curLen+curFlipLen-1-(place-curStartIdx))
+			}
+			if curStartIdx+curFlipLen <= place {
+				break
+			}
+		}
+
+	}
 
 	return ""
 }
 
 func solveA(input []string) string {
 	pwd := parse(input)
-	calcPwd(pwd)
 	return getPwd(pwd)
 }
 
