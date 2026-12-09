@@ -387,7 +387,6 @@ func resovleBetweenFunc(betweenFunc Triple, knownLocation1 string, knownPoint1 P
 }
 
 func findBetweenChain(funcMap map[string][]Triple, knownLocation string, betweenFunc Triple) {
-	
 
 	foundBetweens := make(map[string]Triple)
 	foundBetweens[knownLocation] = betweenFunc
@@ -487,6 +486,26 @@ func search(funcMap map[string][]Triple) map[string]Point {
 	// 	}
 	// }
 	return known
+}
+
+func bfsTest(funcMap map[string][]Triple, start string) {
+	prevMap := make(map[string]string)
+	q := utils.MakeQ[string]()
+	q.Push(start + ",+")
+	for q.Len() > 0 {
+		new := q.Pop()
+		current := strings.Split(new, ",")[0]
+		if _, ok := prevMap[current]; ok {
+			continue
+		}
+		prev := strings.Split(new, ",")[1]
+		prevMap[current] = prev
+		for _, f := range funcMap[current] {
+			for _, i := range f.input {
+				q.Push(i + "," + current)
+			}
+		}
+	}
 }
 
 func solveB(input []string) string {

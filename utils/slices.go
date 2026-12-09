@@ -61,3 +61,14 @@ func Fold[A, B any](as []A, s B, f func(A, B) B) B {
 	}
 	return s
 }
+
+func Remove[T any](ss []T, target int) []T {
+	i := 0
+	for idx := range ss {
+		if idx != target {
+			ss[i] = ss[idx]
+			i++
+		}
+	}
+	return ss[:i]
+}
