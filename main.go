@@ -12,7 +12,6 @@ import (
 	"aoc2026/day6"
 	"aoc2026/day7"
 	"aoc2026/day8"
-	"aoc2026/day9"
 	"aoc2026/utils"
 	"fmt"
 	"os"
@@ -53,7 +52,7 @@ func main() {
 	parseAndGo(day6.Solve())
 	parseAndGo(day7.Solve())
 	parseAndGo(day8.Solve())
-	parseAndGo(day9.Solve())
+	// parseAndGo(day9.Solve())
 	parseAndGo(day10.Solve())
 	parseAndGo(day11.Solve())
 	parseAndGo(day12.Solve())

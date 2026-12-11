@@ -184,11 +184,6 @@ func placeTile(charMap [][]string, damage Point, tile string) int {
 	return (1 + damage.y + 1000*damage.x) * getBasePrintTime(tile)
 }
 
-func removeTile(charMap [][]string, component Point, tile string) int {
-	charMap[component.y][component.x] = "."
-	return -(1 + component.y + 1000*component.x) * getBasePrintTime(tile)
-}
-
 func calcPrintTime(charMap [][]string) int {
 	total := 0
 	for r := range charMap {
