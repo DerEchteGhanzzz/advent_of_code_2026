@@ -510,12 +510,10 @@ func bfsTest(funcMap map[string][]Triple, start string) {
 
 func solveB(input []string) string {
 	funcMap := parseInstructions(input)
-	known := search(funcMap)
-	a, ok := known["X"]
-	if !ok {
-		return "none"
-	}
-	return fmt.Sprint(a.x, ",", a.y)
+
+	funcMap = removeDuplicates(funcMap)
+	fmt.Println(len(funcMap))
+	return "none"
 	// toPoints(funcMap)
 	// fmt.Println("DT", funcMap["DT"])
 	// fmt.Println("PTSCQP", funcMap["PTSCQP"])

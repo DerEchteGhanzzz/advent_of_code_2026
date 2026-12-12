@@ -76,19 +76,32 @@ func neg(p Point) Point {
 	return Point{-p.x, -p.y}
 }
 
-func singleBotBfs(charMap [][]string, start Point, end Point) map[Point]int {
-	q := utils.MakeQ[utils.Pair[Point, int]]()
-	q.Push(utils.Pair[Point, int]{A: start, B: 0})
-	visited := make(map[Point]int, 0)
+func singleBotBfs(charMap [][]string, start Point, end Point) map[Point]string {
+	q := utils.MakeQ[utils.Pair[Point, string]]()
+	q.Push(utils.Pair[Point, string]{A: start, B: ""})
+	visited := make(map[Point]string, 0)
 	for q.Len() > 0 {
 		p := q.Pop()
 		current := p.A
-		steps := p.B
-		visited[current] = steps
+		path := p.B
+		visited[current] = path
 		if current == end {
 			break
 		}
 		for _, dir := range getDirs() {
+			newChar := ""
+			if dir == (Point{1, 0}) {
+				newChar = "R"
+			}
+			if dir == (Point{-1, 0}) {
+				newChar = "L"
+			}
+			if dir == (Point{0, 1}) {
+				newChar = "D"
+			}
+			if dir == (Point{0, -1}) {
+				newChar = "U"
+			}
 			if checkBlocked(charMap, current, dir) {
 				continue
 			}
@@ -96,7 +109,7 @@ func singleBotBfs(charMap [][]string, start Point, end Point) map[Point]int {
 			if _, ok := visited[neigh]; ok {
 				continue
 			}
-			q.Push(utils.Pair[Point, int]{A: neigh, B: steps + 1})
+			q.Push(utils.Pair[Point, string]{A: neigh, B: newChar + path})
 		}
 	}
 	return visited
@@ -118,7 +131,7 @@ func sequentialBotBfs(charmap [][]string) int {
 	total := 0
 	for idx, start := range botStarts {
 		end := botEnds[idx]
-		total += singleBotBfs(charmap, start, end)[end]
+		total += len(singleBotBfs(charmap, start, end)[end])
 	}
 	return total
 }
@@ -164,37 +177,55 @@ func popDict(q map[string]int, hDist map[string]int) (string, int) {
 	return minElem, minScore
 }
 
-func multiBotDfs(charMap [][]string, currents []Point, steps int, ends []Point, precompute []map[Point]int, cache map[string]int) int {
+func charToDir(char string) Point {
+	if char == "L" {
+		return Point{1, 0}
+	}
+	if char == "R" {
+		return Point{-1, 0}
+	}
+	if char == "U" {
+		return Point{1, 0}
+	}
+	if char == "D" {
+		return Point{-1, 0}
+	}
+	panic("not a dir")
+}
+
+func multiBotDfs(charMap [][]string, currents []Point, steps int, ends []Point, precompute []map[Point]string, cache map[string]int) int {
 	serialized := fmt.Sprint(currents)
 	done := true
 	if foundSteps, ok := cache[serialized]; ok && foundSteps <= steps {
-		return foundSteps
+		return math.MaxInt32
 	}
 	cache[serialized] = steps
 	for idx := range currents {
-		// fmt.Println(serialized, steps)
 		done = done && ends[idx] == currents[idx]
 	}
 	if done {
-		fmt.Println("end:", steps)
+		// fmt.Println("end:", steps)
 		cache[serialized] = steps
 		return steps
 	}
 	serializedEnd := fmt.Sprint(ends[:len(currents)])
 	best, bestFound := cache[serializedEnd]
-	maxDistFromEnd := 0
+	maxU := 0
+	maxR := 0
+	maxD := 0
+	maxL := 0
 	for idx := range len(currents) {
-		// if lb := cache[fmt.Sprint(ends[:idx+1])]; bestFound && lb+steps >= best {
-		// 	// fmt.Println("cachehit", lb, steps, best)
-		// 	return lb + steps
-		// }
-		if distanceFromEnd, ok := precompute[idx][currents[idx]]; ok {
-			maxDistFromEnd = max(maxDistFromEnd, distanceFromEnd)
+		if pathFromEnd, ok := precompute[idx][currents[idx]]; ok {
+			freqs := utils.Freqs([]byte(pathFromEnd))
+			// fmt.Println(freqs)
+			maxU = max(maxU, int(freqs['D']))
+			maxR = max(maxR, int(freqs['L']))
+			maxD = max(maxD, int(freqs['U']))
+			maxL = max(maxL, int(freqs['R']))
 		}
 	}
-	if maxDistFromEnd+steps >= best && bestFound {
-		// fmt.Println("maxdist", maxDistFromEnd, steps, best)
-		return maxDistFromEnd + steps
+	if maxU+maxR+maxD+maxL+steps >= best && bestFound {
+		return maxU + maxR + maxD + maxL + steps
 	}
 	allChoices := [][]Point{}
 	for _, dir := range getDirs() {
@@ -206,10 +237,10 @@ func multiBotDfs(charMap [][]string, currents []Point, steps int, ends []Point, 
 		ser1 := 0
 		ser2 := 0
 		for idx := range currents {
-			ser1 = max(ser1, precompute[idx][a[idx]])
-			ser2 = max(ser1, precompute[idx][b[idx]])
+			ser1 = max(ser1, len(precompute[idx][a[idx]]))
+			ser2 = max(ser2, len(precompute[idx][b[idx]]))
 		}
-		return ser2 - ser1
+		return ser1 - ser2
 	})
 	localBest := math.MaxInt32
 	for _, neighs := range allChoices {
@@ -217,61 +248,11 @@ func multiBotDfs(charMap [][]string, currents []Point, steps int, ends []Point, 
 		if neighsSerialized == serialized {
 			continue
 		}
-		if _, ok := visited[neighsSerialized]; ok {
-			return math.MaxInt32
-		}
 		dist := multiBotDfs(charMap, neighs, steps+1, ends, precompute, cache)
 		localBest = min(localBest, dist)
 	}
 	return localBest
 }
-
-// func multiBotBfs(charMap [][]string, starts []Point, ends []Point, precompute []map[Point]int) int {
-// 	q := make(map[string]int, 0)
-// 	q[fmt.Sprint(starts)] = 0
-// 	pointLookup := make(map[string][]Point)
-// 	pointLookup[fmt.Sprint(starts)] = starts
-// 	hDist := make(map[string]int)
-// 	visited := make(map[string]int, 0)
-// 	for len(q) > 0 {
-// 		serialized, steps := popDict(q, hDist)
-// 		visited[serialized] = steps
-// 		if _, ok := pointLookup[serialized]; !ok {
-// 			panic("no values")
-// 		}
-// 		currents := pointLookup[serialized]
-// 		done := true
-// 		for idx := range currents {
-// 			done = done && ends[idx] == currents[idx]
-// 		}
-// 		if done {
-// 			return steps
-// 		}
-// 		for _, dir := range getDirs() {
-// 			for _, pair := range getChoices(charMap, currents, dir) {
-// 				neighs := pair.A
-// 				nextSteps := pair.B
-// 				neighsSerialized := fmt.Sprint(neighs)
-// 				// fmt.Println(neighs, neighsSerialized)
-// 				if neighsSerialized == serialized {
-// 					continue
-// 				}
-// 				pointLookup[neighsSerialized] = neighs
-// 				if dist, ok := visited[neighsSerialized]; ok && dist < steps+nextSteps {
-// 					continue
-// 				}
-// 				maxDistToEnd := 0
-// 				for idx := range currents {
-// 					maxDistToEnd = max(precompute[idx][currents[idx]], maxDistToEnd)
-// 				}
-// 				hDist[neighsSerialized] = steps + nextSteps + maxDistToEnd
-// 				visited[neighsSerialized] = steps + nextSteps
-// 				q[neighsSerialized] = steps + nextSteps
-// 			}
-// 		}
-// 	}
-// 	panic("No shelter found!")
-// }
 
 func parallelBotBfs(charmap [][]string) int {
 	botStarts := []Point{}
@@ -287,17 +268,12 @@ func parallelBotBfs(charmap [][]string) int {
 			}
 		}
 	}
-	precompute := make([]map[Point]int, len(botStarts))
+	precompute := make([]map[Point]string, len(botStarts))
 	for idx, end := range botEnds {
 		precompute[idx] = singleBotBfs(charmap, end, Point{-1, -1})
 	}
 	cache := map[string]int{}
-	total := 0
-	for numBots := 2; numBots <= len(botEnds); numBots++ {
-		fmt.Println("Round", numBots)
-		total = multiBotDfs(charmap, botStarts[:numBots], 0, botEnds, precompute, map[string]bool{}, cache)
-	}
-	return total
+	return multiBotDfs(charmap, botStarts, 0, botEnds, precompute, cache)
 }
 
 func solveA(input []string) string {
@@ -313,7 +289,7 @@ func solveB(input []string) string {
 	for _, charMap := range parseMaps(input) {
 		subTotal := parallelBotBfs(charMap)
 		total *= subTotal
-		break
+		fmt.Println("subtotal:", subTotal)
 	}
 	return strconv.Itoa(total)
 }
