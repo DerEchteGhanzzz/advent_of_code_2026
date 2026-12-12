@@ -105,13 +105,13 @@ type RecQElem struct {
 
 func sideToDir(side string) utils.Point {
 	if side == "T" {
-		return utils.Point{0, -1}
+		return utils.Point{X: 0, Y: -1}
 	}
 	if side == "B" {
-		return utils.Point{0, 1}
+		return utils.Point{X: 0, Y: 1}
 	}
 	if side == "L" {
-		return utils.Point{-1, 0}
+		return utils.Point{X: -1, Y: 0}
 	}
 	if side == "R" {
 		return utils.Point{X: 1, Y: 0}
@@ -204,6 +204,7 @@ func getGroupsRecursiveMode(charmap [][]string, rooms map[string]Room) map[Doorw
 				newY = 0
 			}
 
+			
 			subRoomLocation := utils.Point{X: newX, Y: newY}
 			subRoomDoor := Doorway{subRoomLocation, c.door.side}
 			for otherSide := range subRoom.edges[subRoomDoor] {
