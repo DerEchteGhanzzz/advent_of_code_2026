@@ -390,14 +390,15 @@ func lcm(a int, b int) int {
 	return (int(math.Abs(float64(a))) / gcd(a, b)) * int(math.Abs(float64(b)))
 }
 
-func sweep(matrix [][]float64, rhs []float64) ([][]float64, []float64) {
+func sweep_down(matrix [][]float64, rhs []float64) ([][]float64, []float64) {
 	width := len(matrix[0])
 	height := len(matrix)
 	for pivot := range width {
 		fmt.Println(pivot)
 		highestRow := -1
 		for r := pivot; r < height; r++ {
-			if matrix[r][pivot] == 0 {
+			other := matrix[r][pivot]
+			if other == 0 {
 				continue
 			}
 			if highestRow == -1 {
@@ -409,11 +410,12 @@ func sweep(matrix [][]float64, rhs []float64) ([][]float64, []float64) {
 				tmp := matrix[pivot]
 				matrix[pivot] = matrix[highestRow]
 				matrix[highestRow] = tmp
+				highestRow = pivot
 				continue
 			}
 			top := matrix[highestRow][pivot]
-			other := matrix[r][pivot]
 			factor := other / top
+			fmt.Println(other, top, factor)
 			for c := pivot; c < width; c++ {
 				matrix[r][c] -= matrix[highestRow][c] * factor
 			}
@@ -422,9 +424,90 @@ func sweep(matrix [][]float64, rhs []float64) ([][]float64, []float64) {
 		for i := range matrix {
 			fmt.Println(matrix[i], rhs[i])
 		}
-
 	}
 	return matrix, rhs
+}
+
+func removeRows(matrix [][]float64, rhs []float64, rowsToRemove []int) ([][]float64, []float64) {
+	newMatrix := make([][]float64, 0)
+	newRhs := make([]float64, 0)
+	slices.Sort(rowsToRemove)
+	removeIdx := 0
+	for r := range matrix {
+		if r == rowsToRemove[removeIdx] {
+			removeIdx += 1
+			continue
+		}
+		newMatrix = append(newMatrix, matrix[r])
+		newRhs = append(newRhs, rhs[r])
+	}
+	return newMatrix, newRhs
+}
+
+func removeCols(matrix [][]float64, colsToRemove []int) [][]float64 {
+	newMatrix := make([][]float64, 0)
+	slices.Sort(colsToRemove)
+	removeIdx := 0
+	for r := range matrix {
+		row := matrix[r]
+		newRow := []float64{}
+		for c := range row {
+			if c == colsToRemove[removeIdx] {
+				removeIdx += 1
+				continue
+			}
+			newRow = append(newRow, row[r])
+		}
+
+		newMatrix = append(newMatrix, matrix[r])
+	}
+	return newMatrix
+}
+
+func splitMatrices(matrix [][]float64, rhs []float64) ([][]float64, []float64) {
+	dependencies := map[utils.Point]float64{}
+	q := utils.MakeQ[utils.Point]()
+	q.Push(utils.Point{X: 0, Y: 0})
+	for q.Len() > 0 {
+		current := q.Pop()
+		r := current.X
+		c := current.Y
+		if _, ok := dependencies[current]; ok {
+			continue
+		}
+		for col := range matrix[r] {
+			if matrix[r][col] == 0 {
+				continue
+			}
+			dependencies[utils.Point{X: current.X, Y: col}] = matrix[r][col]
+		}
+		for row := range matrix {
+			if matrix[r][row] == 0 {
+				continue
+			}
+			dependencies[utils.Point{X: row, Y: current.Y}] = matrix[row][c]
+		}
+	}
+	subMatrix := [][]float64{}
+	subRhs := []float64{}
+	for p := range dependencies {
+		row := p.X
+		col := p.Y
+		for len(subMatrix) < row {
+			subRhs = append(subRhs, 0)
+			subMatrix = append(subMatrix, []float64{})
+		}
+		for r := range subMatrix {
+			c := subMatrix[r]
+			for len(c) < col {
+				c = append(c, 0)
+			}
+			subMatrix[r] = c
+		}
+		subRhs[p.X] = rhs[p.X]
+		subMatrix[row][col] = dependencies[p]
+	}
+	return subMatrix, subRhs
 }
 
 func solveA(input []string) string {
@@ -438,7 +521,7 @@ func solveB(input []string) string {
 	for i := range matrix {
 		fmt.Println(matrix[i], rhs[i])
 	}
-	matrix, rhs = sweep(matrix, rhs)
+	matrix, rhs = sweep_down(matrix, rhs)
 	fmt.Println(variables)
 	for i := range matrix {
 		fmt.Println(matrix[i], rhs[i])
