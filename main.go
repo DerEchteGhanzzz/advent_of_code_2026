@@ -2,6 +2,7 @@ package main
 
 import (
 	"aoc2026/day1"
+	"aoc2026/day10"
 	"aoc2026/day11"
 	"aoc2026/day12"
 	"aoc2026/day2"
@@ -52,7 +53,7 @@ func main() {
 	parseAndGo(day7.Solve())
 	parseAndGo(day8.Solve())
 	// parseAndGo(day9.Solve())
-	// parseAndGo(day10.Solve())
+	parseAndGo(day10.Solve())
 	parseAndGo(day11.Solve())
 	parseAndGo(day12.Solve())
 }

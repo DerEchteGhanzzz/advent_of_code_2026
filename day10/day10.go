@@ -153,28 +153,56 @@ func getChoice(charMap [][]string, points []Point, dir Point) ([]Point, bool) {
 	return neighs, true
 }
 
-func popDict(q map[string]int, hDist map[string]int) (string, int) {
+type QVal struct {
+	score     int
+	locations []Point
+}
+
+func calcMinSteps(points []Point, precompute []map[Point]string) int {
+	maxU := 0
+	maxR := 0
+	maxD := 0
+	maxL := 0
+	for idx := range len(points) {
+		if pathFromEnd, ok := precompute[idx][points[idx]]; ok {
+			freqs := utils.Freqs([]byte(pathFromEnd))
+			maxU = max(maxU, int(freqs['D']))
+			maxR = max(maxR, int(freqs['L']))
+			maxD = max(maxD, int(freqs['U']))
+			maxL = max(maxL, int(freqs['R']))
+		}
+	}
+	return maxU + maxR + maxD + maxL
+}
+
+func popDict(q map[string]QVal, hDist []map[Point]string) (string, QVal) {
 	if len(q) == 0 {
 		panic("empty q")
 	}
 	minElem := ""
 	minScore := -1
 	for elem := range q {
+		minDist := math.MaxInt
+		for p := 1; p < len(q[elem].locations); p++ {
+			minDist = min(minDist, calcMinSteps(q[elem].locations, hDist))
+		}
 		if minScore == -1 {
 			minElem = elem
-			minScore = q[elem] + hDist[elem]
+			minScore = minDist
 			continue
 		}
-		if q[elem]+hDist[elem] < minScore {
+		if q[elem].score+minDist < minScore {
 			minElem = elem
-			minScore = q[elem] + hDist[elem]
+			minScore = q[elem].score + minDist
 		}
 	}
 	if minScore == -1 {
 		panic("q issues")
 	}
+	minVal := q[minElem]
 	delete(q, minElem)
-	return minElem, minScore
+	// fmt.Println(q)
+	return minElem, minVal
 }
 
 func charToDir(char string) Point {
@@ -193,6 +221,40 @@ func charToDir(char string) Point {
 	panic("not a dir")
 }
 
+func multiBotAStar(charMap [][]string, starts []Point, ends []Point, precompute []map[Point]string) int {
+	q := map[string]QVal{}
+	q[fmt.Sprint(starts)] = QVal{0, starts}
+	dist := map[string]int{}
+	endsSerialized := fmt.Sprint(ends)
+	for len(q) > 0 {
+		serialized, val := popDict(q, precompute)
+		currents := val.locations
+		score := val.score
+		if serialized == endsSerialized {
+			return score
+		}
+		dist[serialized] = score
+		allChoices := [][]Point{}
+		for _, dir := range getDirs() {
+			if neighs, ok := getChoice(charMap, currents, dir); ok {
+				allChoices = append(allChoices, neighs)
+			}
+		}
+		for _, neighs := range allChoices {
+			neighsSerialized := fmt.Sprint(neighs)
+			if neighsSerialized == serialized {
+				continue
+			}
+			if oldScore, ok := dist[neighsSerialized]; ok && oldScore <= score+1 {
+				continue
+			}
+			dist[neighsSerialized] = score + 1
+			q[neighsSerialized] = QVal{score + 1, neighs}
+		}
+	}
+	return -1
+}
+
 func multiBotDfs(charMap [][]string, currents []Point, steps int, ends []Point, precompute []map[Point]string, cache map[string]int) int {
 	serialized := fmt.Sprint(currents)
 	done := true
@@ -204,7 +266,6 @@ func multiBotDfs(charMap [][]string, currents []Point, steps int, ends []Point, 
 		done = done && ends[idx] == currents[idx]
 	}
 	if done {
-		// fmt.Println("end:", steps)
 		cache[serialized] = steps
 		return steps
 	}
@@ -271,9 +332,9 @@ func parallelBotBfs(charmap [][]string) int {
 	precompute := make([]map[Point]string, len(botStarts))
 	for idx, end := range botEnds {
 		precompute[idx] = singleBotBfs(charmap, end, Point{-1, -1})
+
 	}
-	cache := map[string]int{}
-	return multiBotDfs(charmap, botStarts, 0, botEnds, precompute, cache)
+	return multiBotAStar(charmap, botStarts, botEnds, precompute)
 }
 
 func solveA(input []string) string {
