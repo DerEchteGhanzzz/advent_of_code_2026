@@ -31,18 +31,6 @@ func add(p1 Point, p2 Point) Point {
 	return Point{x: p1.x + p2.x, y: p1.y + p2.y}
 }
 
-func diff(p1 Point, p2 Point) Point {
-	return Point{x: p1.x - p2.x, y: p1.y - p2.y}
-}
-
-func double(p1 Point) Point {
-	return Point{x: p1.x * int64(2), y: p1.y * int64(2)}
-}
-
-func half(p1 Point) Point {
-	return Point{x: p1.x / int64(2), y: p1.y / 2}
-}
-
 func parseCoord(c string) Point {
 	split := strings.Split(c, ",")
 	x := utils.ParseInt(split[0])
@@ -299,7 +287,7 @@ func forwardSubstitution(matrix [][]float64, rhs []float64) ([][]float64, []floa
 	return matrix, rhs
 }
 
-func backsubstitution(matrix [][]float64, rhs []float64) ([][]float64, []float64) {
+func backElimination(matrix [][]float64, rhs []float64) ([][]float64, []float64) {
 	width := len(matrix[0])
 	height := len(matrix)
 	for pivot := width - 1; pivot >= 0; pivot-- {
@@ -336,13 +324,14 @@ func solveA(input []string) string {
 
 func solveB(input []string) string {
 	coords := []string{}
+	// gaussian elimination
 	for idx := range 2 {
 		// build matrix
 		matrix, rhs, variables, columns := buildMatrix(input, idx)
 		// bring matrix into row echelon form
 		matrix, rhs = forwardSubstitution(matrix, rhs)
 		// solve variables
-		matrix, rhs = backsubstitution(matrix, rhs)
+		matrix, rhs = backElimination(matrix, rhs)
 		_, v := getVar(matrix, rhs, variables, columns, "X")
 		coords = append(coords, fmt.Sprint(v))
 	}
