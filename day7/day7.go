@@ -13,6 +13,12 @@ type Point struct {
 	y int64
 }
 
+// a + bi
+type C struct {
+	a float64
+	b float64
+}
+
 type Triple struct {
 	input     []string
 	operation func(...Point) Point
@@ -29,6 +35,14 @@ func extends(p1 Point, p2 Point) Point {
 
 func add(p1 Point, p2 Point) Point {
 	return Point{x: p1.x + p2.x, y: p1.y + p2.y}
+}
+
+func sub(c1 C, c2 C) C {
+	return C{c1.a - c2.a, c1.b - c2.b}
+}
+
+func scale(c C, scalar float64) C {
+	return C{c.a * scalar, c.b * scalar}
 }
 
 func parseCoord(c string) Point {
@@ -122,32 +136,31 @@ func traverse(pointMap map[string][]Triple, end string, visited map[string]utils
 	return utils.Pair[bool, Point]{A: false, B: Point{0, 0}}
 }
 
-func getIdxOrAddVar(matrix [][]float64, variables map[string]int, columns map[int]string, name string) int {
+func getIdxOrAddVar(matrix [][]C, variables map[string]int, name string) int {
 	if idx, ok := variables[name]; ok {
 		return idx
 	}
 	newIdx := len(variables)
 	variables[name] = newIdx
-	columns[variables[name]] = name
 	for r := range matrix {
 		row := matrix[r]
-		row = append(row, 0)
+		row = append(row, C{0, 0})
 		matrix[r] = row
 	}
 	return newIdx
 }
 
-func getVar(matrix [][]float64, rhs []float64, variables map[string]int, columns map[int]string, v string) ([]MField, float64) {
+func getVar(matrix [][]C, rhs []C, variables map[string]int, v string) C {
 	varCol := variables[v]
 	bestDefinedRow := len(matrix)
 	bestVarCount := len(matrix)
 	for r := range matrix {
-		if matrix[r][varCol] == 0 {
+		if matrix[r][varCol].a == 0 {
 			continue
 		}
 		varCount := 0
 		for c := range matrix[r] {
-			if matrix[r][c] == 0 {
+			if matrix[r][c].a == 0 {
 				continue
 			}
 			varCount++
@@ -157,23 +170,13 @@ func getVar(matrix [][]float64, rhs []float64, variables map[string]int, columns
 			bestVarCount = varCount
 		}
 	}
-	others := []MField{}
-	for c, f := range matrix[bestDefinedRow] {
-		if f == 0 {
-			continue
-		}
-		if f != 0 {
-			others = append(others, MField{columns[c], f})
-		}
-	}
-	return others, rhs[bestDefinedRow]
+	return rhs[bestDefinedRow]
 }
 
-func buildMatrix(input []string, coordinateIdx int) ([][]float64, []float64, map[string]int, map[int]string) {
-	matrix := [][]float64{}
-	rhs := []float64{}
+func buildMatrix(input []string) ([][]C, []C, map[string]int) {
+	matrix := [][]C{}
+	rhs := []C{}
 	variables := map[string]int{}
-	columns := map[int]string{}
 
 	betweenCoords := utils.Filter(input, func(s string) bool { return strings.Contains(s, "between") })
 	relativeCoords := utils.Filter(input, func(s string) bool { return strings.Contains(s, "from") })
@@ -184,15 +187,15 @@ func buildMatrix(input []string, coordinateIdx int) ([][]float64, []float64, map
 		place := split[0]
 		others := strings.Split(split[1], " and ")
 		slices.Sort(others)
-		idx1 := getIdxOrAddVar(matrix, variables, columns, place)
-		idx2 := getIdxOrAddVar(matrix, variables, columns, others[0])
-		idx3 := getIdxOrAddVar(matrix, variables, columns, others[1])
+		idx1 := getIdxOrAddVar(matrix, variables, place)
+		idx2 := getIdxOrAddVar(matrix, variables, others[0])
+		idx3 := getIdxOrAddVar(matrix, variables, others[1])
 		for range 3 {
-			equation := make([]float64, len(variables))
-			equation[idx1] = -2
-			equation[idx2] = 1
-			equation[idx3] = 1
-			rhs = append(rhs, 0)
+			equation := make([]C, len(variables))
+			equation[idx1] = C{-2, -2}
+			equation[idx2] = C{1, 1}
+			equation[idx3] = C{1, 1}
+			rhs = append(rhs, C{0, 0})
 			matrix = append(matrix, equation)
 		}
 	}
@@ -203,17 +206,21 @@ func buildMatrix(input []string, coordinateIdx int) ([][]float64, []float64, map
 		place := split1[0]
 		coords := split1[1]
 		other := split[1]
-		coord, err := strconv.Atoi(strings.Split(coords, ",")[coordinateIdx])
+		cX, err := strconv.Atoi(strings.Split(coords, ",")[0])
 		if err != nil {
 			panic(err)
 		}
-		idx1 := getIdxOrAddVar(matrix, variables, columns, place)
-		idx2 := getIdxOrAddVar(matrix, variables, columns, other)
+		cY, err := strconv.Atoi(strings.Split(coords, ",")[1])
+		if err != nil {
+			panic(err)
+		}
+		idx1 := getIdxOrAddVar(matrix, variables, place)
+		idx2 := getIdxOrAddVar(matrix, variables, other)
 		for range 2 {
-			equation := make([]float64, len(variables))
-			equation[idx1] = 1
-			equation[idx2] = -1
-			rhs = append(rhs, float64(coord))
+			equation := make([]C, len(variables))
+			equation[idx1] = C{1, 1}
+			equation[idx2] = C{-1, -1}
+			rhs = append(rhs, C{float64(cX), float64(cY)})
 			matrix = append(matrix, equation)
 		}
 	}
@@ -222,22 +229,26 @@ func buildMatrix(input []string, coordinateIdx int) ([][]float64, []float64, map
 		split := strings.Split(line, " is at ")
 		v := split[0]
 		coords := split[1]
-		coord, err := strconv.Atoi(strings.Split(coords, ",")[coordinateIdx])
+		cX, err := strconv.Atoi(strings.Split(coords, ",")[0])
 		if err != nil {
 			panic(err)
 		}
-		idx := getIdxOrAddVar(matrix, variables, columns, v)
-		equation := make([]float64, len(variables))
-		equation[idx] = 1
-		rhs = append(rhs, float64(coord))
+		cY, err := strconv.Atoi(strings.Split(coords, ",")[1])
+		if err != nil {
+			panic(err)
+		}
+		idx := getIdxOrAddVar(matrix, variables, v)
+		equation := make([]C, len(variables))
+		equation[idx] = C{1, 1}
+		rhs = append(rhs, C{float64(cX), float64(cY)})
 		matrix = append(matrix, equation)
 	}
 
-	return matrix, rhs, variables, columns
+	return matrix, rhs, variables
 }
 
 // row1, row2 = row2, row1
-func swapRows(matrix [][]float64, rhs []float64, row1 int, row2 int) {
+func swapRows(matrix [][]C, rhs []C, row1 int, row2 int) {
 	tmp := matrix[row1]
 	matrix[row1] = matrix[row2]
 	matrix[row2] = tmp
@@ -248,67 +259,64 @@ func swapRows(matrix [][]float64, rhs []float64, row1 int, row2 int) {
 }
 
 // row1 * scalar
-func multiplyRow(matrix [][]float64, rhs []float64, row int, scalar float64) {
+func multiplyRow(matrix [][]C, rhs []C, row int, scalar float64) {
 	for c := range len(matrix[row]) {
-		matrix[row][c] *= scalar
+		matrix[row][c] = scale(matrix[row][c], scalar)
 	}
-	rhs[row] *= scalar
+	rhs[row] = scale(rhs[row], scalar)
 }
 
 // row1 - scalar * row2
-func subMulRows(matrix [][]float64, rhs []float64, row1 int, row2 int, scalar float64) {
+func subMulRows(matrix [][]C, rhs []C, row1 int, row2 int, scalar float64) {
 	for c := range len(matrix[row1]) {
-		matrix[row1][c] -= scalar * matrix[row2][c]
+		matrix[row1][c] = sub(matrix[row1][c], scale(matrix[row2][c], scalar))
 	}
-	rhs[row1] -= scalar * rhs[row2]
+	rhs[row1] = sub(rhs[row1], scale(rhs[row2], scalar))
 }
 
-func forwardSubstitution(matrix [][]float64, rhs []float64) ([][]float64, []float64) {
+func forwardSubstitution(matrix [][]C, rhs []C) {
 	width := len(matrix[0])
 	height := len(matrix)
 	for pivot := range width {
-		// fmt.Println(pivot)
 		for row2 := pivot; row2 < height; row2++ {
-			if matrix[row2][pivot] == 0 {
+			if matrix[row2][pivot].a == 0 {
 				continue
 			}
-			multiplyRow(matrix, rhs, row2, 1/matrix[row2][pivot])
+			multiplyRow(matrix, rhs, row2, 1/matrix[row2][pivot].a)
 			for row1 := row2 + 1; row1 < height; row1++ {
-				if matrix[row1][pivot] == 0 {
+				if matrix[row1][pivot].a == 0 {
 					continue
 				}
-				factor := matrix[row1][pivot] / matrix[row2][pivot]
+				factor := matrix[row1][pivot].a / matrix[row2][pivot].a
 				subMulRows(matrix, rhs, row1, row2, factor)
 			}
 			swapRows(matrix, rhs, pivot, row2)
 			break
 		}
 	}
-	return matrix, rhs
 }
 
-func backElimination(matrix [][]float64, rhs []float64) ([][]float64, []float64) {
+func backElimination(matrix [][]C, rhs []C) {
 	width := len(matrix[0])
 	height := len(matrix)
 	for pivot := width - 1; pivot >= 0; pivot-- {
 		for row := height - 1; row >= 0; row-- {
-			leftMostVal := matrix[row][pivot]
-			if leftMostVal == 0 {
+			pivotVal := matrix[row][pivot]
+			if pivotVal.a == 0 {
 				continue
 			}
-			normalizationFactor := 1 / leftMostVal
+			normalizationFactor := 1 / pivotVal.a
 			multiplyRow(matrix, rhs, row, normalizationFactor)
 			for otherRow := range row {
-				if matrix[otherRow][pivot] == 0 {
+				if matrix[otherRow][pivot].a == 0 {
 					continue
 				}
-				factor := matrix[otherRow][pivot] / leftMostVal
+				factor := matrix[otherRow][pivot].a / pivotVal.a
 				subMulRows(matrix, rhs, otherRow, row, factor)
 			}
 			break
 		}
 	}
-	return matrix, rhs
 }
 
 type MField struct {
@@ -323,19 +331,14 @@ func solveA(input []string) string {
 }
 
 func solveB(input []string) string {
-	coords := []string{}
 	// gaussian elimination
-	for idx := range 2 {
-		// build matrix
-		matrix, rhs, variables, columns := buildMatrix(input, idx)
-		// bring matrix into row echelon form
-		matrix, rhs = forwardSubstitution(matrix, rhs)
-		// solve variables
-		matrix, rhs = backElimination(matrix, rhs)
-		_, v := getVar(matrix, rhs, variables, columns, "X")
-		coords = append(coords, fmt.Sprint(v))
-	}
-	return strings.Join(coords, ",")
+	matrix, rhs, variables := buildMatrix(input)
+	// bring into row echelon form
+	forwardSubstitution(matrix, rhs)
+	// solve variables
+	backElimination(matrix, rhs)
+	target := getVar(matrix, rhs, variables, "X")
+	return fmt.Sprint(target.a, ",", target.b)
 }
 
 func Solve() (string, func([]string) string, func([]string) string) {
