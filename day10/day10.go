@@ -4,7 +4,6 @@ import (
 	"aoc2026/utils"
 	"fmt"
 	"math"
-	"slices"
 	"strconv"
 )
 
@@ -158,13 +157,13 @@ type QVal struct {
 	locations []Point
 }
 
-func calcMinSteps(points []Point, precompute []map[Point]string) int {
+func calcMinSteps(points []Point, endPaths []map[Point]string) int {
 	maxU := 0
 	maxR := 0
 	maxD := 0
 	maxL := 0
 	for idx := range len(points) {
-		if pathFromEnd, ok := precompute[idx][points[idx]]; ok {
+		if pathFromEnd, ok := endPaths[idx][points[idx]]; ok {
 			freqs := utils.Freqs([]byte(pathFromEnd))
 			maxU = max(maxU, int(freqs['D']))
 			maxR = max(maxR, int(freqs['L']))
@@ -175,34 +174,21 @@ func calcMinSteps(points []Point, precompute []map[Point]string) int {
 	return maxU + maxR + maxD + maxL
 }
 
-func popDict(q map[string]QVal, hDist []map[Point]string) (string, QVal) {
+func popDict(q map[string]QVal, hDist map[string]int) (map[string]QVal, string, QVal) {
 	if len(q) == 0 {
 		panic("empty q")
 	}
 	minElem := ""
-	minScore := -1
+	minScore := math.MaxInt
 	for elem := range q {
-		minDist := math.MaxInt
-		for p := 1; p < len(q[elem].locations); p++ {
-			minDist = min(minDist, calcMinSteps(q[elem].locations, hDist))
-		}
-		if minScore == -1 {
+		if hDist[elem] < minScore {
 			minElem = elem
-			minScore = minDist
-			continue
+			minScore = hDist[elem]
 		}
-		if q[elem].score+minDist < minScore {
-			minElem = elem
-			minScore = q[elem].score + minDist
-		}
-	}
-	if minScore == -1 {
-		panic("q issues")
 	}
 	minVal := q[minElem]
 	delete(q, minElem)
-	// fmt.Println(q)
-	return minElem, minVal
+	return q, minElem, minVal
 }
 
 func charToDir(char string) Point {
@@ -221,13 +207,15 @@ func charToDir(char string) Point {
 	panic("not a dir")
 }
 
-func multiBotAStar(charMap [][]string, starts []Point, ends []Point, precompute []map[Point]string) int {
+func multiBotAStar(charMap [][]string, starts []Point, ends []Point, heuristic []map[Point]string) int {
 	q := map[string]QVal{}
 	q[fmt.Sprint(starts)] = QVal{0, starts}
+	h_dist := map[string]int{}
+	h_dist[fmt.Sprint(starts)] = calcMinSteps(starts, heuristic)
 	dist := map[string]int{}
 	endsSerialized := fmt.Sprint(ends)
 	for len(q) > 0 {
-		serialized, val := popDict(q, precompute)
+		q, serialized, val := popDict(q, h_dist)
 		currents := val.locations
 		score := val.score
 		if serialized == endsSerialized {
@@ -245,74 +233,16 @@ func multiBotAStar(charMap [][]string, starts []Point, ends []Point, precompute 
 			if neighsSerialized == serialized {
 				continue
 			}
-			if oldScore, ok := dist[neighsSerialized]; ok && oldScore <= score+1 {
+			neigh_dist := score + 1
+			if oldScore, ok := dist[neighsSerialized]; ok && oldScore <= neigh_dist {
 				continue
 			}
-			dist[neighsSerialized] = score + 1
-			q[neighsSerialized] = QVal{score + 1, neighs}
+			dist[neighsSerialized] = neigh_dist
+			h_dist[neighsSerialized] = calcMinSteps(neighs, heuristic) + neigh_dist
+			q[neighsSerialized] = QVal{neigh_dist, neighs}
 		}
 	}
 	return -1
-}
-
-func multiBotDfs(charMap [][]string, currents []Point, steps int, ends []Point, precompute []map[Point]string, cache map[string]int) int {
-	serialized := fmt.Sprint(currents)
-	done := true
-	if foundSteps, ok := cache[serialized]; ok && foundSteps <= steps {
-		return math.MaxInt32
-	}
-	cache[serialized] = steps
-	for idx := range currents {
-		done = done && ends[idx] == currents[idx]
-	}
-	if done {
-		cache[serialized] = steps
-		return steps
-	}
-	serializedEnd := fmt.Sprint(ends[:len(currents)])
-	best, bestFound := cache[serializedEnd]
-	maxU := 0
-	maxR := 0
-	maxD := 0
-	maxL := 0
-	for idx := range len(currents) {
-		if pathFromEnd, ok := precompute[idx][currents[idx]]; ok {
-			freqs := utils.Freqs([]byte(pathFromEnd))
-			// fmt.Println(freqs)
-			maxU = max(maxU, int(freqs['D']))
-			maxR = max(maxR, int(freqs['L']))
-			maxD = max(maxD, int(freqs['U']))
-			maxL = max(maxL, int(freqs['R']))
-		}
-	}
-	if maxU+maxR+maxD+maxL+steps >= best && bestFound {
-		return maxU + maxR + maxD + maxL + steps
-	}
-	allChoices := [][]Point{}
-	for _, dir := range getDirs() {
-		if neighs, ok := getChoice(charMap, currents, dir); ok {
-			allChoices = append(allChoices, neighs)
-		}
-	}
-	slices.SortFunc(allChoices, func(a []Point, b []Point) int {
-		ser1 := 0
-		ser2 := 0
-		for idx := range currents {
-			ser1 = max(ser1, len(precompute[idx][a[idx]]))
-			ser2 = max(ser2, len(precompute[idx][b[idx]]))
-		}
-		return ser1 - ser2
-	})
-	localBest := math.MaxInt32
-	for _, neighs := range allChoices {
-		neighsSerialized := fmt.Sprint(neighs)
-		if neighsSerialized == serialized {
-			continue
-		}
-		dist := multiBotDfs(charMap, neighs, steps+1, ends, precompute, cache)
-		localBest = min(localBest, dist)
-	}
-	return localBest
 }
 
 func parallelBotBfs(charmap [][]string) int {
@@ -350,7 +280,6 @@ func solveB(input []string) string {
 	for _, charMap := range parseMaps(input) {
 		subTotal := parallelBotBfs(charMap)
 		total *= subTotal
-		fmt.Println("subtotal:", subTotal)
 	}
 	return strconv.Itoa(total)
 }
