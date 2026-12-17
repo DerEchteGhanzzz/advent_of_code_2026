@@ -210,19 +210,20 @@ func charToDir(char string) Point {
 func multiBotAStar(charMap [][]string, starts []Point, ends []Point, heuristic []map[Point]string) int {
 	q := utils.MakeFibHeap[string, int]()
 	serializedStarts := fmt.Sprint(starts)
-	q.Insert(fmt.Sprint(starts), calcMinSteps(starts, heuristic))
+	q.Push(fmt.Sprint(starts), calcMinSteps(starts, heuristic))
 	serializationMap := map[string][]Point{}
 	h_dist := map[string]int{}
 	h_dist[serializedStarts] = calcMinSteps(starts, heuristic)
 	serializationMap[serializedStarts] = starts
-	dist := map[string]int{}
+	dist := map[string]int{serializedStarts: 0}
 	endsSerialized := fmt.Sprint(ends)
 	for !q.IsEmpty() {
-		serialized, score := q.FindMin()
-		q.DeleteMin()
+		serialized, _ := q.Pop()
+		// fmt.Println(serialized, q.Len())
+		steps := dist[serialized]
 		currents := serializationMap[serialized]
 		if serialized == endsSerialized {
-			return dist[serialized]
+			return steps
 		}
 		allChoices := [][]Point{}
 		for _, dir := range getDirs() {
@@ -236,13 +237,14 @@ func multiBotAStar(charMap [][]string, starts []Point, ends []Point, heuristic [
 				continue
 			}
 			serializationMap[neighsSerialized] = neighs
-			neigh_dist := score + 1
-			if oldScore, ok := dist[neighsSerialized]; ok && oldScore <= neigh_dist {
+			neigh_dist := steps + 1
+			if oldDist, ok := dist[neighsSerialized]; ok && oldDist <= neigh_dist {
 				continue
 			}
+			// fmt.Println(dist[neighsSerialized], neigh_dist)
 			dist[neighsSerialized] = neigh_dist
-			neighScore := calcMinSteps(neighs, heuristic) + neigh_dist
-			q.InsertOrChangeScore(neighsSerialized, neighScore)
+			neighScore := calcMinSteps(neighs, heuristic)
+			q.Push(neighsSerialized, neighScore)
 		}
 	}
 	return -1
@@ -283,6 +285,7 @@ func solveB(input []string) string {
 	for _, charMap := range parseMaps(input) {
 		subTotal := parallelBotBfs(charMap)
 		total *= subTotal
+		fmt.Println(subTotal)
 	}
 	return strconv.Itoa(total)
 }

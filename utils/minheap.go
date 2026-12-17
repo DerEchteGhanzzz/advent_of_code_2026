@@ -23,8 +23,19 @@ func MakeFibHeap[K comparable, S cmp.Ordered]() FibHeap[K, S] {
 	return FibHeap[K, S]{minRoot: nil, roots: []*FHElem[K, S]{}, elements: map[K]*FHElem[K, S]{}}
 }
 
-func (heap *FibHeap[K, S]) FindMin() (K, S) {
-	return heap.minRoot.key, heap.minRoot.score
+// returns and removes the lowest scoring element
+func (heap *FibHeap[K, S]) Pop() (K, S) {
+	k, v := heap.findMin()
+	heap.deleteMin()
+	return k, v
+}
+
+func (heap *FibHeap[K, S]) Push(key K, newScore S) {
+	if _, ok := heap.elements[key]; ok {
+		heap.changeScore(key, newScore)
+		return
+	}
+	heap.insert(key, newScore)
 }
 
 func (heap *FibHeap[K, S]) Merge(otherQ FibHeap[K, S]) {
@@ -39,15 +50,24 @@ func (heap *FibHeap[K, S]) Merge(otherQ FibHeap[K, S]) {
 	heap.minRoot = minHead
 }
 
-func (heap *FibHeap[K, S]) InsertOrChangeScore(key K, newScore S) {
-	if _, ok := heap.elements[key]; ok {
-		heap.ChangeScore(key, newScore)
-		return
-	}
-	heap.Insert(key, newScore)
+func (heap *FibHeap[K, S]) FindScore(key K) S {
+	return heap.elements[key].score
 }
 
-func (heap *FibHeap[K, S]) Insert(key K, score S) {
+func (heap *FibHeap[K, S]) Len() int {
+	return len(heap.elements)
+}
+
+// returns, but does not remove, the lowest scoring element
+func (heap *FibHeap[K, S]) findMin() (K, S) {
+	return heap.minRoot.key, heap.minRoot.score
+}
+
+func (heap *FibHeap[K, S]) IsEmpty() bool {
+	return len(heap.elements) == 0
+}
+
+func (heap *FibHeap[K, S]) insert(key K, score S) {
 	if _, ok := heap.elements[key]; ok {
 		panic("element " + fmt.Sprint(key) + " already in heap")
 	}
@@ -63,59 +83,51 @@ func (heap *FibHeap[K, S]) Insert(key K, score S) {
 	}
 }
 
-func (heap *FibHeap[K, S]) IsEmpty() bool {
-	return len(heap.elements) == 0
-}
-
-func combineRoots[K comparable, S cmp.Ordered](degreeMap map[int]*FHElem[K, S], root *FHElem[K, S], other *FHElem[K, S]) {
-	if other.score < root.score {
+func combineRoots[K comparable, S cmp.Ordered](degreeMap map[int]*FHElem[K, S], root *FHElem[K, S]) {
+	if _, ok := degreeMap[len(root.children)]; !ok {
+		degreeMap[len(root.children)] = root
+		return
+	}
+	other := degreeMap[len(root.children)]
+	delete(degreeMap, len(root.children))
+	if root.score < other.score {
 		tmp := root
 		root = other
 		other = tmp
 	}
 	other.children = append(other.children, root)
 	root.parent = other
-	if other2, ok := degreeMap[len(root.children)]; ok {
-		delete(degreeMap, len(other2.children))
-		combineRoots(degreeMap, other, other2)
-		return
-	}
-	degreeMap[len(other.children)] = other
+	combineRoots(degreeMap, other)
 }
 
-func (heap *FibHeap[K, S]) DeleteMin() {
+// deletes the lowest scoring element
+func (heap *FibHeap[K, S]) deleteMin() {
 	// phase 1 - remove min
 	current := heap.minRoot
 	heap.minRoot = nil
 	delete(heap.elements, current.key)
 	for _, child := range current.children {
+		child.parent = nil
 		heap.roots = append(heap.roots, child)
 	}
+	current.children = make([]*FHElem[K, S], 0)
 	if heap.IsEmpty() {
 		return
 	}
 	// phase 2 - combine roots
 	degreeMap := make(map[int]*FHElem[K, S])
 	for _, root := range heap.roots {
-		if root == current {
+		if root.key == current.key {
 			continue
 		}
-		if _, ok := degreeMap[len(root.children)]; !ok {
-			degreeMap[len(root.children)] = root
-			continue
-		}
-		other := degreeMap[len(root.children)]
-		delete(degreeMap, len(root.children))
-		combineRoots(degreeMap, root, other)
+		combineRoots(degreeMap, root)
 	}
-	fmt.Println(degreeMap, len(heap.elements), len(heap.roots))
 	heap.roots = make([]*FHElem[K, S], len(degreeMap))
 	c := 0
 	for idx := range degreeMap {
 		heap.roots[c] = degreeMap[idx]
 		c++
 	}
-	fmt.Println(heap.roots)
 	// phase 3 - find min
 	heap.minRoot = heap.roots[0]
 	for _, root := range heap.roots[1:] {
@@ -125,29 +137,28 @@ func (heap *FibHeap[K, S]) DeleteMin() {
 	}
 }
 
-func (heap *FibHeap[K, S]) ChangeScore(key K, newScore S) {
-	element := heap.elements[key]
-	element.score = newScore
-	if element.score <= heap.minRoot.score {
-		heap.minRoot = element
+func (heap *FibHeap[K, S]) changeScore(key K, newScore S) {
+	current := heap.elements[key]
+	current.score = newScore
+	if current.score < heap.minRoot.score {
+		heap.minRoot = current
 	}
-	if element.parent == nil {
+	if current.parent == nil {
 		return
 	}
-	if element.score >= element.parent.score {
+	if current.score > current.parent.score {
 		return
 	}
-	current := element
 	for current.parent != nil {
 		if !current.marked {
 			current.marked = true
 			break
 		}
-		parent := element.parent
-		RemoveElem(element.parent.children, element)
-		element.parent = nil
-		element.marked = false
-		heap.roots = append(heap.roots, element)
+		parent := current.parent
+		RemoveElem(parent.children, current)
+		current.parent = nil
+		current.marked = false
+		heap.roots = append(heap.roots, current)
 		current = parent
 	}
 }
