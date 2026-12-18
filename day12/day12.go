@@ -204,6 +204,7 @@ func getGroupsRecursiveMode(charmap [][]string, rooms map[string]Room) map[Doorw
 				newY = 0
 			}
 
+			
 			subRoomLocation := utils.Point{X: newX, Y: newY}
 			subRoomDoor := Doorway{subRoomLocation, c.door.side}
 			for otherSide := range subRoom.edges[subRoomDoor] {

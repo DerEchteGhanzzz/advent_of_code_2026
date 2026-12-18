@@ -373,26 +373,10 @@ func miniFloodFill(points map[Point]bool, current Point, end Connection, visited
 }
 
 func dfs(points map[Point]bool, current Point, end Connection, visited map[Point]bool, cache map[string][][]Point, start Connection, forbidden map[Point]bool) [][]Point {
-	reachables := miniFloodFill(points, current, end, visited)
 	serializedInput := serializedDfsInput(current, end, visited)
-	// check if endpoint is at all reachable
-	if _, ok := reachables[end.location]; !ok {
-		cache[serializedInput] = [][]Point{}
-		return [][]Point{}
-	}
 	// cache
 	if res, ok := cache[serializedInput]; ok {
 		return res
-	}
-	// bug
-	if len(points)-len(visited) < 0 {
-		fmt.Println(points, visited)
-		panic("visited contains too much")
-	}
-	// check if we can still make it
-	if dist(current, end.entry) > len(points)-len(visited) {
-		cache[serializedInput] = [][]Point{}
-		return [][]Point{}
 	}
 	// if at entry, must enter
 	if current == end.entry {

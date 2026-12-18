@@ -149,7 +149,7 @@ func (heap *FibHeap[K, S]) decreaseScore(key K, newScore S) {
 		panic("cannot increase key")
 	}
 	current.score = newScore
-	if current.score < heap.minRoot.score {
+	if current.score <= heap.minRoot.score {
 		heap.minRoot = current
 	}
 	if current.parent == nil {
