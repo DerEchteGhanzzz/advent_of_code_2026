@@ -174,6 +174,18 @@ func calcMinSteps(points []Point, endPaths []map[Point]string) int {
 	return maxU + maxR + maxD + maxL
 }
 
+func calcMinSteps0(points []Point, endPaths []map[Point]string) int {
+	m := 0
+	for idx := range len(points) {
+		pathFromEnd, ok := endPaths[idx][points[idx]]
+		if !ok {
+			panic("problems")
+		}
+		m = max(m, len(pathFromEnd))
+	}
+	return m
+}
+
 func popDict(q map[string]QVal, hDist map[string]int) (map[string]QVal, string, QVal) {
 	if len(q) == 0 {
 		panic("empty q")
@@ -282,6 +294,7 @@ func solveA(input []string) string {
 
 func solveB(input []string) string {
 	total := 1
+	utils.TestMinHeap()
 	for _, charMap := range parseMaps(input) {
 		subTotal := parallelBotBfs(charMap)
 		total *= subTotal

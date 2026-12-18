@@ -3,6 +3,7 @@ package utils
 import (
 	"cmp"
 	"fmt"
+	"math/rand"
 )
 
 type FHElem[K comparable, S cmp.Ordered] struct {
@@ -32,7 +33,7 @@ func (heap *FibHeap[K, S]) Pop() (K, S) {
 
 func (heap *FibHeap[K, S]) Push(key K, newScore S) {
 	if _, ok := heap.elements[key]; ok {
-		heap.changeScore(key, newScore)
+		heap.decreaseScore(key, newScore)
 		return
 	}
 	heap.insert(key, newScore)
@@ -71,15 +72,16 @@ func (heap *FibHeap[K, S]) insert(key K, score S) {
 	if _, ok := heap.elements[key]; ok {
 		panic("element " + fmt.Sprint(key) + " already in heap")
 	}
-	newElem := FHElem[K, S]{score: score, key: key, marked: false, children: make([]*FHElem[K, S], 0), parent: nil}
-	heap.elements[key] = &newElem
-	heap.roots = append(heap.roots, &newElem)
+	newElem := &FHElem[K, S]{score: score, key: key, marked: false, children: make([]*FHElem[K, S], 0), parent: nil}
+	heap.elements[key] = newElem
+	heap.roots = append(heap.roots, newElem)
+	fmt.Println("oldMinRoot", heap.minRoot)
 	if heap.minRoot == nil {
-		heap.minRoot = &newElem
+		heap.minRoot = newElem
 		return
 	}
 	if score <= heap.minRoot.score {
-		heap.minRoot = &newElem
+		heap.minRoot = newElem
 	}
 }
 
@@ -103,7 +105,7 @@ func combineRoots[K comparable, S cmp.Ordered](degreeMap map[int]*FHElem[K, S], 
 // deletes the lowest scoring element
 func (heap *FibHeap[K, S]) deleteMin() {
 	// phase 1 - remove min
-	current := heap.minRoot
+	current := *heap.minRoot
 	heap.minRoot = nil
 	delete(heap.elements, current.key)
 	for _, child := range current.children {
@@ -137,8 +139,11 @@ func (heap *FibHeap[K, S]) deleteMin() {
 	}
 }
 
-func (heap *FibHeap[K, S]) changeScore(key K, newScore S) {
+func (heap *FibHeap[K, S]) decreaseScore(key K, newScore S) {
 	current := heap.elements[key]
+	if newScore > current.score {
+		panic("cannot increase key")
+	}
 	current.score = newScore
 	if current.score < heap.minRoot.score {
 		heap.minRoot = current
@@ -161,4 +166,82 @@ func (heap *FibHeap[K, S]) changeScore(key K, newScore S) {
 		heap.roots = append(heap.roots, current)
 		current = parent
 	}
+}
+
+func heapInsert(heap FibHeap[int, int], i int) {
+	rootLen := len(heap.roots)
+	heap.insert(i, rand.Int())
+	if rootLen+1 != len(heap.roots) {
+		panic("insert failed")
+	}
+	checkHeap(heap)
+}
+
+func checkHeap(heap FibHeap[int, int]) {
+	treeCount := 0
+	degreeMap := map[int]bool{}
+	for _, root := range heap.roots {
+		if _, ok := degreeMap[len(root.children)]; ok {
+			panic("Two roots have same degree")
+		}
+		degreeMap[len(root.children)] = true
+		stack := []*FHElem[int, int]{root}
+		scores := []int{heap.minRoot.score}
+		for len(stack) > 0 {
+			treeCount += 1
+			prevScore := scores[len(scores)-1]
+			scores = scores[:len(scores)-1]
+			current := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+
+			if current.score < prevScore {
+				panic("Heap property issue")
+			}
+			for _, child := range current.children {
+				if child.parent != current {
+					panic("Parental issue")
+				}
+				stack = append(stack, child)
+				scores = append(scores, current.score)
+			}
+		}
+	}
+	if heap.Len() != treeCount {
+		panic("Bureaucracy issue")
+	}
+}
+
+func heapDeleteMin(heap FibHeap[int, int]) {
+	heapLen := heap.Len()
+	heap.deleteMin()
+	checkHeap(heap)
+	if heap.Len()+1 != heapLen {
+		panic("Heap len issue")
+	}
+}
+
+func heapDecreaseScore(heap FibHeap[int, int], i int) {
+	heap.decreaseScore(i, i-rand.Int())
+	checkHeap(heap)
+}
+
+func TestMinHeap() {
+	maxCount := 10000000
+	count := 0
+	fmt.Println("Testing Heap")
+	h := MakeFibHeap[int, int]()
+	heapInsert(h, count)
+	for !h.IsEmpty() {
+		heapDeleteMin(h)
+		if count < maxCount {
+			for i := count; i < maxCount; i++ {
+				heapInsert(h, i)
+				count += 1
+			}
+			for i := count / 2; i < count; i++ {
+				heapDecreaseScore(h, i)
+			}
+		}
+	}
+	fmt.Println("TestsComplete")
 }
