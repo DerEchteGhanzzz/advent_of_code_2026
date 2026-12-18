@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"math/rand"
+	"slices"
 )
 
 type FHElem[K comparable, S cmp.Ordered] struct {
@@ -75,7 +76,6 @@ func (heap *FibHeap[K, S]) insert(key K, score S) {
 	newElem := &FHElem[K, S]{score: score, key: key, marked: false, children: make([]*FHElem[K, S], 0), parent: nil}
 	heap.elements[key] = newElem
 	heap.roots = append(heap.roots, newElem)
-	fmt.Println("oldMinRoot", heap.minRoot)
 	if heap.minRoot == nil {
 		heap.minRoot = newElem
 		return
@@ -114,6 +114,7 @@ func (heap *FibHeap[K, S]) deleteMin() {
 	}
 	current.children = make([]*FHElem[K, S], 0)
 	if heap.IsEmpty() {
+		heap.roots = make([]*FHElem[K, S], 0)
 		return
 	}
 	// phase 2 - combine roots
@@ -140,7 +141,10 @@ func (heap *FibHeap[K, S]) deleteMin() {
 }
 
 func (heap *FibHeap[K, S]) decreaseScore(key K, newScore S) {
-	current := heap.elements[key]
+	current, ok := heap.elements[key]
+	if !ok {
+		panic(fmt.Sprint(key) + " is not present in heap")
+	}
 	if newScore > current.score {
 		panic("cannot increase key")
 	}
@@ -154,13 +158,14 @@ func (heap *FibHeap[K, S]) decreaseScore(key K, newScore S) {
 	if current.score > current.parent.score {
 		return
 	}
+	current.marked = true
 	for current.parent != nil {
 		if !current.marked {
 			current.marked = true
 			break
 		}
 		parent := current.parent
-		RemoveElem(parent.children, current)
+		parent.children = RemoveElem(parent.children, current)
 		current.parent = nil
 		current.marked = false
 		heap.roots = append(heap.roots, current)
@@ -168,41 +173,48 @@ func (heap *FibHeap[K, S]) decreaseScore(key K, newScore S) {
 	}
 }
 
-func heapInsert(heap FibHeap[int, int], i int) {
+func heapInsert(heap *FibHeap[int, int], i int) {
+	fmt.Println("insert")
 	rootLen := len(heap.roots)
-	heap.insert(i, rand.Int())
+	heap.insert(i, rand.Intn(100))
 	if rootLen+1 != len(heap.roots) {
 		panic("insert failed")
 	}
-	checkHeap(heap)
+	checkHeap(*heap, false)
 }
 
-func checkHeap(heap FibHeap[int, int]) {
+func checkHeap(heap FibHeap[int, int], afterDelete bool) {
+	fmt.Println("checking")
 	treeCount := 0
 	degreeMap := map[int]bool{}
 	for _, root := range heap.roots {
-		if _, ok := degreeMap[len(root.children)]; ok {
+		if _, ok := degreeMap[len(root.children)]; afterDelete && ok {
 			panic("Two roots have same degree")
 		}
 		degreeMap[len(root.children)] = true
 		stack := []*FHElem[int, int]{root}
 		scores := []int{heap.minRoot.score}
+		if root.parent != nil {
+			panic("Root cannot have parent")
+		}
 		for len(stack) > 0 {
 			treeCount += 1
 			prevScore := scores[len(scores)-1]
 			scores = scores[:len(scores)-1]
 			current := stack[len(stack)-1]
 			stack = stack[:len(stack)-1]
-
-			if current.score < prevScore {
-				panic("Heap property issue")
-			}
 			for _, child := range current.children {
 				if child.parent != current {
+					fmt.Println("Childs parent is", child.parent)
+					fmt.Println("But should be", current)
+					fmt.Println("Child is root:", slices.Contains(heap.roots, child))
 					panic("Parental issue")
 				}
 				stack = append(stack, child)
 				scores = append(scores, current.score)
+			}
+			if current.score < prevScore {
+				panic("Heap property issue")
 			}
 		}
 	}
@@ -211,37 +223,62 @@ func checkHeap(heap FibHeap[int, int]) {
 	}
 }
 
-func heapDeleteMin(heap FibHeap[int, int]) {
+func heapDeleteMin(heap *FibHeap[int, int]) {
+	fmt.Println("delete")
 	heapLen := heap.Len()
 	heap.deleteMin()
-	checkHeap(heap)
+	checkHeap(*heap, true)
 	if heap.Len()+1 != heapLen {
 		panic("Heap len issue")
 	}
 }
 
-func heapDecreaseScore(heap FibHeap[int, int], i int) {
-	heap.decreaseScore(i, i-rand.Int())
-	checkHeap(heap)
+func heapDecreaseScore(heap *FibHeap[int, int], i int) {
+	fmt.Println("decrease")
+	e, ok := heap.elements[i]
+	if !ok {
+		return
+	}
+	heap.decreaseScore(i, e.score-rand.Intn(10))
+	checkHeap(*heap, false)
 }
 
 func TestMinHeap() {
-	maxCount := 10000000
+	maxCount := 1000
+	chunkSize := maxCount / 100
 	count := 0
 	fmt.Println("Testing Heap")
 	h := MakeFibHeap[int, int]()
-	heapInsert(h, count)
+	heapInsert(&h, count)
 	for !h.IsEmpty() {
-		heapDeleteMin(h)
+		heapDeleteMin(&h)
 		if count < maxCount {
-			for i := count; i < maxCount; i++ {
-				heapInsert(h, i)
-				count += 1
+			for i := count; i < count+chunkSize; i++ {
+				heapInsert(&h, i)
 			}
+			count += chunkSize
 			for i := count / 2; i < count; i++ {
-				heapDecreaseScore(h, i)
+				heapDecreaseScore(&h, i)
 			}
 		}
 	}
+	stack := []int{}
+	for i := range 1000 {
+		heapInsert(&h, i)
+	}
+	for range 100 {
+		heapDecreaseScore(&h, rand.Intn(1000))
+	}
+	score := h.minRoot.score
+	for !h.IsEmpty() {
+		_, s := h.findMin()
+		if s < score {
+			panic("Heap Issue")
+		}
+		score = s
+		stack = append(stack, s)
+		heapDeleteMin(&h)
+	}
+	fmt.Println(stack)
 	fmt.Println("TestsComplete")
 }
